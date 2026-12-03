@@ -40,6 +40,10 @@ After the script succeeds, use **Windows Device Portal** to install the printed 
 
 The Unity source and resources are included. The first Windows build and physical headset test are pending.
 
+The Unity workshop now uses the [original factory geometry](stage-2-mixed-reality/Unity/FACTORY-PORT.md),
+including the cabinets, wall fittings, bench, clamps and curved cables. Existing
+Unity users should select **HOLOWELD → Rebuild Factory From Source Export** once.
+
 ## Start Stage 1
 
 On macOS with Node.js and Google Chrome, clone this repository and run the launcher from its root:

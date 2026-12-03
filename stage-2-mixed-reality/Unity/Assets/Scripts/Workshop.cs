@@ -39,6 +39,7 @@ namespace HoloWeld
         private readonly List<XRInputSubsystem> inputs = new List<XRInputSubsystem>();
         private readonly HandJointLocation[] hand = new HandJointLocation[HandTracker.JointCount];
 #endif
+        public FactoryEnvironment factoryEnvironment;
         private Transform workshop, cell, gripper, electrode, deposited;
         private Camera viewer;
         private Light arcLight;
@@ -89,10 +90,16 @@ namespace HoloWeld
             key.type=LightType.Directional;key.intensity=1.35f;
             key.transform.rotation=Quaternion.Euler(48,-32,0);
             RenderSettings.ambientLight=new Color(.6f,.66f,.72f);
-            workshop=Group("Workshop",transform);
-            cell=Group("Welding cell",workshop);
-            BuildRoom();
-            BuildCell();
+            if(factoryEnvironment==null){
+                workshop=Group("Workshop",transform);
+                factoryEnvironment=workshop.gameObject.AddComponent<FactoryEnvironment>();
+                factoryEnvironment.Build();
+            }else workshop=factoryEnvironment.transform;
+            cell=Group("Welding cell playback",workshop);
+            sign=Group("Instruction board",cell,new Vector3(.402f,1.11f,-.28f)).gameObject.AddComponent<TextMesh>();
+            sign.transform.localRotation=Quaternion.Euler(0,180,0);
+            sign.characterSize=.025f;sign.fontSize=48;sign.anchor=TextAnchor.MiddleCenter;
+            sign.color=new Color(.92f,.97f,1);
             var baseFrame=Group("SO-101 mount",cell,new Vector3(0,.836f,0));
             baseFrame.localRotation=Quaternion.Euler(-90,0,0);
             BuildLink(JsonUtility.FromJson<Link>(Required("SO101/Model").text),baseFrame);
@@ -155,47 +162,6 @@ namespace HoloWeld
             var obj=Primitive(name,PrimitiveType.Cylinder,parent,(a+b)*.5f,
                 new Vector3(radius*2,delta.magnitude*.5f,radius*2),mat);
             obj.localRotation=Quaternion.FromToRotation(Vector3.up,delta);
-        }
-
-        private void BuildRoom()
-        {
-            var floor=Metal(0x515D64,.08f);
-            Box("Concrete floor",workshop,.7f,-.052f,0,5.6f,.10f,4.8f,floor);
-            Box("Workshop wall",workshop,.6f,1.15f,-1.15f,4.6f,2.3f,.07f,charcoal);
-            for(int i=-11;i<19;i++)
-                Box("Wall rib",workshop,i*.145f,1.15f,-1.09f,.025f,2.3f,.035f,steel);
-            for(int i=0;i<14;i++)
-                Box("Cell boundary",workshop,-.45f+i*.12f,.002f,.77f,.079f,.004f,.035f,amber);
-            Box("Tool cabinet",workshop,-.69f,.43f,-.73f,.43f,.85f,.37f,charcoal);
-            for(int i=0;i<5;i++){
-                Box("Drawer",workshop,-.69f,.13f+i*.14f,-.535f,.39f,.12f,.015f,steel);
-                Box("Pull",workshop,-.69f,.15f+i*.14f,-.514f,.13f,.015f,.021f,amber);
-            }
-        }
-
-        private void BuildCell()
-        {
-            Box("Welding bench",cell,.354f,.814f,0,.83f,.041f,.58f,steel);
-            foreach(var x in new[]{.006f,.695f})foreach(var z in new[]{-.227f,.227f})
-                Box("Bench leg",cell,x,.39f,z,.052f,.77f,.052f,charcoal);
-            Box("Bench shelf",cell,.35f,.27f,0,.73f,.029f,.49f,charcoal);
-            foreach(var z in new[]{-.075f,.075f})
-                Box("Coupon riser",cell,.262f,.843f,z,.146f,.016f,.043f,charcoal);
-            foreach(var z in new[]{-.05f,.05f})
-                Box("8 mm steel coupon",cell,.262f,.855f,z,.154f,.008f,.0975f,steel);
-            foreach(var x in new[]{.211f,.323f})foreach(var z in new[]{-.087f,.087f}){
-                Box("Coupon clamp",cell,x,.854f,z,.027f,.033f,.024f,amber);
-                Tube("Adjustment screw",cell,new Vector3(x,.86f,z),new Vector3(x,.89f,z),.003f,steel);
-            }
-            Box("Power unit",cell,.87f,.55f,-.23f,.234f,.173f,.216f,amber);
-            Box("Power unit front",cell,.87f,.55f,-.115f,.226f,.165f,.013f,charcoal);
-            Vector3[] ground={new Vector3(.916f,.50f,-.10f),new Vector3(.9f,.13f,.09f),
-                new Vector3(.68f,.14f,.24f),new Vector3(.52f,.32f,.246f),new Vector3(.332f,.836f,.06f)};
-            for(int i=1;i<ground.Length;i++) Tube("Work lead",cell,ground[i-1],ground[i],.006f,rubber);
-            sign=Group("Instruction board",cell,new Vector3(.402f,1.11f,-.28f)).gameObject.AddComponent<TextMesh>();
-            sign.transform.localRotation=Quaternion.Euler(0,180,0);
-            sign.characterSize=.025f;sign.fontSize=48;sign.anchor=TextAnchor.MiddleCenter;
-            sign.color=new Color(.92f,.97f,1);
         }
 
         private void BuildLink(Link data,Transform parent)
