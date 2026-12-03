@@ -36,15 +36,59 @@ namespace HoloWeld.EditorTools
                 EditorSceneManager.OpenScene(ScenePath);
         }
 
+        [MenuItem("HOLOWELD/Rebuild Factory From Source Export")]
+        public static void RebuildFactory()
+        {
+            if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            Prepare();
+            EditorSceneManager.OpenScene(ScenePath);
+            var controller=UnityEngine.Object.FindObjectOfType<Workshop>();
+            if(controller==null)throw new InvalidOperationException("Workshop controller missing.");
+            if(controller.factoryEnvironment!=null)
+                UnityEngine.Object.DestroyImmediate(controller.factoryEnvironment.gameObject);
+            BakeFactory(controller);
+            EditorSceneManager.SaveScene(controller.gameObject.scene,ScenePath);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void BakeFactory(Workshop controller)
+        {
+            var root=new GameObject("Factory · original HOLOWELD environment");
+            root.transform.SetParent(controller.transform,false);
+            var factory=root.AddComponent<FactoryEnvironment>();
+            factory.Build();
+            // Persist generated meshes/materials/textures so the saved scene has no
+            // transient references. Runtime playback remains a separate component.
+            var folder=Generated+"/FactoryAssets";
+            Directory.CreateDirectory(folder);AssetDatabase.Refresh();
+            int index=0;
+            void SaveAsset(UnityEngine.Object asset){
+                if(asset==null || AssetDatabase.Contains(asset))return;
+                var ext=asset is Material?".mat":".asset";
+                var path=AssetDatabase.GenerateUniqueAssetPath(folder+"/Factory"+(index++)+ext);
+                AssetDatabase.CreateAsset(asset,path);
+            }
+            foreach(var filter in root.GetComponentsInChildren<MeshFilter>())SaveAsset(filter.sharedMesh);
+            foreach(var renderer in root.GetComponentsInChildren<Renderer>())
+                foreach(var material in renderer.sharedMaterials){
+                    if(material==null)continue;
+                    SaveAsset(material.mainTexture);SaveAsset(material);
+                }
+            controller.factoryEnvironment=factory;
+            EditorUtility.SetDirty(controller);
+        }
+
         private static void Prepare()
         {
             Directory.CreateDirectory(Generated+"/Resources");
             AssetDatabase.Refresh();
             MaterialAsset("HoloWeldSurface","Standard");
+            MaterialAsset("HoloWeldUnlit","Unlit/Color");
             MaterialAsset("HoloWeldSparks","Legacy Shaders/Particles/Additive",false);
             if(!File.Exists(ScenePath)){
                 var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-                new GameObject("HOLOWELD Workshop").AddComponent<Workshop>();
+                var controller=new GameObject("HOLOWELD Workshop").AddComponent<Workshop>();
+                BakeFactory(controller);
                 EditorSceneManager.SaveScene(scene,ScenePath);
             }
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};

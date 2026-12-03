@@ -2,6 +2,10 @@
 
 This is the Unity source project for the walk-around HoloLens 2 workshop. All 13 SO-101 render meshes, joint data, and both simulation passes are bundled. Unity downloads the pinned XR packages when it first opens. This project runs without the Node or browser simulator once extracted.
 
+The original browser factory is now included as exported native Unity geometry,
+with editable objects created on first import. For an existing checkout, use
+**HOLOWELD → Rebuild Factory From Source Export** once. See [factory port details](FACTORY-PORT.md).
+
 ## Preview in Unity
 
 1. Install **Unity 2022.3.62f1** through Unity Hub using the Unity archive. Keep this exact release for HoloLens support. [Unity Download Archive](https://unity.com/releases/editor/whats-new/2022.3.62) · [Microsoft's version compatibility table](https://learn.microsoft.com/en-us/windows/mixed-reality/develop/unity/choosing-unity-version)
