@@ -43,7 +43,6 @@ namespace HoloWeld
         private Camera viewer;
         private Light arcLight;
         private ParticleSystem sparks;
-        private TextMesh sign;
         private Material steel, charcoal, amber, rubber, beadMetal;
         private PassSet programs;
         private Pass active;
@@ -113,7 +112,7 @@ namespace HoloWeld
                 text.transform.SetParent(viewer.transform,false);
                 text.transform.localPosition=new Vector3(0,-.12f,1.25f);
                 text.characterSize=.034f;text.fontSize=42;text.anchor=TextAnchor.MiddleCenter;
-                text.text="HOLOWELD\nOpen your hand, then pinch to place";
+                text.text="Open your hand, then pinch to place";
                 placementPrompt=text.gameObject;
             }
         }
@@ -192,10 +191,6 @@ namespace HoloWeld
             Vector3[] ground={new Vector3(.916f,.50f,-.10f),new Vector3(.9f,.13f,.09f),
                 new Vector3(.68f,.14f,.24f),new Vector3(.52f,.32f,.246f),new Vector3(.332f,.836f,.06f)};
             for(int i=1;i<ground.Length;i++) Tube("Work lead",cell,ground[i-1],ground[i],.006f,rubber);
-            sign=Group("Instruction board",cell,new Vector3(.402f,1.11f,-.28f)).gameObject.AddComponent<TextMesh>();
-            sign.transform.localRotation=Quaternion.Euler(0,180,0);
-            sign.characterSize=.025f;sign.fontSize=48;sign.anchor=TextAnchor.MiddleCenter;
-            sign.color=new Color(.92f,.97f,1);
         }
 
         private void BuildLink(Link data,Transform parent)
@@ -286,7 +281,6 @@ namespace HoloWeld
         private void Say(string text)
         {
             message=text;
-            sign.text="HOLOWELD  /  STAGE 2\n"+text;
         }
         private void ResetCell()
         {
@@ -355,9 +349,8 @@ namespace HoloWeld
         private void OnGUI()
         {
             if(Headset)return;
-            GUI.Box(new Rect(16,16,480,80),"HOLOWELD · Native workshop");
-            GUI.Label(new Rect(27,39,460,20),message);
-            GUI.Label(new Rect(27,62,460,20),"WASD · move   Right drag · look   Space · run   R · reset   Esc · stop");
+            GUI.Label(new Rect(16,16,480,20),message);
+            GUI.Label(new Rect(16,39,480,20),"WASD · move   Right drag · look   Space · run   R · reset   Esc · stop");
         }
 #if UNITY_WSA && !UNITY_EDITOR
         private void UpdateHeadset()

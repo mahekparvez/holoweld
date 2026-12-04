@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { electrodeAxis,electrodeRoot,plateY,quat,seam,toolRoot,v,type Robot } from './robot';
+import { plateY,quat,seam,v,type Robot } from './robot';
 import type { Weld } from './weld';
 
 const metal=(color:number,metalness=.52,roughness=.43)=>new T.MeshStandardMaterial({color,metalness,roughness});
@@ -49,16 +50,6 @@ function texture(linear=false) {
   tex.wrapS=tex.wrapT=T.RepeatWrapping;
   tex.anisotropy=4;
   return tex;
-}
-function sign(parent:T.Object3D,text:string,sub:string,x:number,y:number,z:number,w:number,h:number) {
-  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=256;
-  const ctx=canvas.getContext('2d')!;
-  ctx.fillStyle='#21292e'; ctx.fillRect(0,0,768,256);
-  ctx.fillStyle='#db9b51';ctx.fillRect(30,34,14,188);
-  ctx.font='bold 77px sans-serif';ctx.fillStyle='#e3e8eb';ctx.fillText(text,69,125);
-  ctx.font='31px monospace';ctx.fillStyle='#a5b2ba';ctx.fillText(sub,73,190);
-  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
-  return mesh(parent,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}),x,y,z);
 }
 export type View='Orbit'|'First person'|'Robot';
 export class Station {
@@ -124,14 +115,18 @@ export class Station {
     this.buildBench();
     this.loaded=this.loadRobot();
     const gripper=robot.gripper;
-    box(gripper,dark,.035,.021,-.019,.024,.017,.023);
-    rod(gripper,silver,p(.035,.026,-.019),p(.035,.034,-.019),.006);
-    const clampEnd=p(-.01,0,-.126);
-    rod(gripper,rubber,toolRoot,clampEnd,.015,.013);
-    rod(gripper,dark,clampEnd,electrodeRoot,.014,.010);
-    rod(gripper,silver,p(.004,-.011,-.108),p(.004,.011,-.108),.004);
+    if(robot.kind==='ur5e'){
+      rod(gripper,dark,robot.toolRoot,robot.electrodeRoot,.012);
+    }else{
+      box(gripper,dark,.035,.021,-.019,.024,.017,.023);
+      rod(gripper,silver,p(.035,.026,-.019),p(.035,.034,-.019),.006);
+      const clampEnd=p(-.01,0,-.126);
+      rod(gripper,rubber,robot.toolRoot,clampEnd,.015,.013);
+      rod(gripper,dark,clampEnd,robot.electrodeRoot,.014,.010);
+      rod(gripper,silver,p(.004,-.011,-.108),p(.004,.011,-.108),.004);
+    }
     this.electrode=mesh(gripper,new T.CylinderGeometry(.0017,.0017,1,12),metal(0xaba596,.42,.6));
-    this.electrode.quaternion.setFromUnitVectors(p(0,1,0),electrodeAxis);
+    this.electrode.quaternion.setFromUnitVectors(p(0,1,0),robot.electrodeAxis);
     this.activeCable=cable(this.rig,rubber,[this.cableAnchor,p(.4,.6,0),p(.1,1,0)],.006);
     this.beads=new T.InstancedMesh(new T.SphereGeometry(1,10,6),metal(0x534b43,.68,.4),6500);
     this.beads.frustumCulled=false;
@@ -162,8 +157,28 @@ export class Station {
     this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h);
   }
   async loadRobot(){
-    const loader=new STLLoader();
     const paths=new Set(this.robot.links.flatMap(link=>link.model.meshes.map(m=>m.file)));
+    if(this.robot.kind==='ur5e'){
+      const loader=new OBJLoader();
+      const objects=new Map(await Promise.all([...paths].map(async file=>
+        [file,await loader.loadAsync('/ur5e/assets/'+file)] as const)));
+      for(const link of this.robot.links) for(const visual of link.model.meshes) {
+        const object=objects.get(visual.file)!.clone();
+        const material=new T.MeshStandardMaterial({
+          color:new T.Color().fromArray(visual.color!),metalness:.2,roughness:.48,
+        });
+        object.traverse(child=>{
+          if(child instanceof T.Mesh){
+            child.material=material;
+            child.castShadow=child.receiveShadow=true;
+          }
+        });
+        object.position.copy(v(visual.pos));object.quaternion.copy(quat(visual.quat));
+        link.frame.add(object);
+      }
+      return;
+    }
+    const loader=new STLLoader();
     const geometries=new Map(await Promise.all([...paths].map(async file=>[file,await loader.loadAsync('/so101/assets/'+file)] as const)));
     for(const link of this.robot.links) for(const visual of link.model.meshes) {
       const m=mesh(link.frame,geometries.get(visual.file)!,visual.file.startsWith('sts')?dark:yellow);
@@ -179,7 +194,6 @@ export class Station {
     for(let i=-12;i<23;i++) box(this.room,rib,i*.145,1.48,-1.07,.024,2.87,.035);
     for(const y of [.18,1.2,2.56]) box(this.room,dark,.62,y,-1.037,5.2,.053,.055);
     for(const x of [-1.15,.55,2.18]) box(this.room,dark,x,1.4,-1.018,.07,2.8,.1);
-    sign(this.room,'WELD BAY','SMAW  /  ROBOTICS LAB',.37,1.46,-.994,.58,.195);
     for(const x of [-.78,1.26]) {
       box(this.room,dark,x,2.36,-.64,.85,.037,.075);
       box(this.room,new T.MeshBasicMaterial({color:0xf4f5f5}),x,2.336,-.64,.78,.011,.038);
@@ -210,7 +224,6 @@ export class Station {
     }
     for(const z of [-.227,.227]) box(this.rig,dark,.35,.26,z,.70,.037,.04);
     box(this.rig,dark,.35,.27,0,.73,.026,.49);
-    sign(this.rig,'HW / 01','SO-101  •  SMAW',.37,.747,.29,.184,.061);
     const plate=metal(0x84939d,.72,.37);plate.map=texture(true);
     for(const z of [-.075,.075]) box(this.rig,dark,.262,.843,z,.146,.016,.043);
     for(const z of [-.05,.05]) box(this.rig,plate,.262,plateY-.004,z,.154,.008,.0975);
@@ -236,7 +249,6 @@ export class Station {
     box(this.rig,machine,.87,.548,-.23,.234,.173,.216);
     box(this.rig,dark,.87,.549,-.116,.228,.166,.014);
     box(this.rig,metal(0x253631,.1),.834,.589,-.106,.096,.037,.008);
-    sign(this.rig,'SMAW','POWER UNIT',.874,.552,-.103,.115,.038);
     for(const x of [.824,.916]){
       rod(this.rig,x<.87?yellow:rubber,p(x,.501,-.113),p(x,.501,-.091),.013);
     }
@@ -258,7 +270,12 @@ export class Station {
     this.view=view;
     this.orbit.enabled=view==='Orbit';
     if(view==='Orbit'){
-      this.camera.position.set(.96,1.37,.93);this.orbit.target.set(.29,.82,0);this.orbit.update();
+      if(this.robot.kind==='ur5e'){
+        this.camera.position.set(.96,1.52,1.10);this.orbit.target.set(.27,1.0,0);
+      }else{
+        this.camera.position.set(.96,1.37,.93);this.orbit.target.set(.29,.82,0);
+      }
+      this.orbit.update();
     }
     if(view==='First person'){
       this.camera.position.set(.69,1.42,.72);this.camera.lookAt(.26,.86,0);
@@ -269,8 +286,8 @@ export class Station {
     if(!this.renderer.xr.isPresenting){
       if(this.view==='Orbit')this.orbit.update();
       if(this.view==='Robot'){
-        this.camera.position.copy(r.point(p(.035,.033,-.019)));
-        this.camera.lookAt(r.point(electrodeRoot.clone().addScaledVector(electrodeAxis,.127)));
+        this.camera.position.copy(r.point(r.kind==='ur5e'?p(.035,.033,.025):p(.035,.033,-.019)));
+        this.camera.lookAt(r.point(r.electrodeRoot.clone().addScaledVector(r.electrodeAxis,.127)));
       }
       if(this.view==='First person'){
         const forward=this.camera.getWorldDirection(p(0,0,0));forward.y=0;forward.normalize();
@@ -279,9 +296,9 @@ export class Station {
           if(this.freeKeys.has(key))this.camera.position.addScaledVector(d,dt*.75);
       }
     }
-    this.electrode.position.copy(electrodeRoot).addScaledVector(electrodeAxis,r.length/2);
+    this.electrode.position.copy(r.electrodeRoot).addScaledVector(r.electrodeAxis,r.length/2);
     this.electrode.scale.y=r.length;
-    const cableEnd=r.point(toolRoot);
+    const cableEnd=r.point(r.toolRoot);
     if(this.activeCable.position.distanceToSquared(cableEnd)>.000001){
       this.activeCable.geometry.dispose();this.activeCable.removeFromParent();
       const pts=[this.cableAnchor,p(.63,.52,-.2),p(cableEnd.x+.09,cableEnd.y-.17,cableEnd.z-.105),cableEnd];

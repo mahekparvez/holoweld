@@ -1,20 +1,20 @@
 import {render} from 'preact';
 import {useEffect,useRef,useState} from 'preact/hooks';
 import {Vector3} from 'three';
-import {Robot, type Link} from './robot';
+import {Robot, type Link, type UR5eModel} from './robot';
 import {Station,type View} from './scene';
 import {Weld,seamBins} from './weld';
 import {Recorder} from './record';
 import './style.css';
 import type {Extension,ExtensionFactory} from './extension';
 
-const names=['Shoulder pan','Shoulder lift','Elbow flex','Wrist flex','Wrist roll'];
+const so101Joints=['Shoulder pan','Shoulder lift','Elbow flex','Wrist flex','Wrist roll'];
+const ur5eJoints=['Shoulder pan','Shoulder lift','Elbow','Wrist 1','Wrist 2','Wrist 3'];
 const rad=180/Math.PI;
 const mm=(m:number)=>(m*1000).toFixed(1);
 const axisKeys:Record<string,number[]>={ArrowLeft:[-1,0,0],ArrowRight:[1,0,0],ArrowUp:[0,0,-1],ArrowDown:[0,0,1],PageUp:[0,1,0],PageDown:[0,-1,0]};
 type Runtime={r:Robot;s:Station;w:Weld;rec:Recorder};
 
-function Mark(){return <span class="mark" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none"><path d="M3 4v16m18-16v16M3 12h5m8 0h5M13 3l-4 9h6l-4 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/></svg></span>;}
 function App({enhance}:{enhance?:ExtensionFactory}){
   const extensionHost=useRef<HTMLDivElement>(null);
   const viewport=useRef<HTMLDivElement>(null);
@@ -41,6 +41,11 @@ function App({enhance}:{enhance?:ExtensionFactory}){
     const ok=rt.r.move(rt.r[target]().add(delta),target,null);
     setNotice(ok?'':rt.r.collision?'Motion would collide with the station.':'Target outside reachable workspace.');
   }
+  const ur5e = !enhance && (
+    /^\/level-3\/?$/.test(window.location.pathname) ||
+    new URLSearchParams(window.location.search).get('robot') === 'ur5e'
+  );
+  const level = ur5e ? 'Level 3' : enhance ? 'Stage 2' : 'Stage 1';
   useEffect(()=>{
     let disposed=false;
     let previous=0,elapsed=0,carry=0;
@@ -48,11 +53,12 @@ function App({enhance}:{enhance?:ExtensionFactory}){
     let extension:Extension|undefined;
     const setup=async()=>{
       try{
-        const asset=await fetch('/so101/model.json');
-        if(!asset.ok)throw new Error('SO-101 model unavailable');
-        const model=await asset.json() as Link;
+        const asset=await fetch(ur5e ? '/ur5e/model.json' : '/so101/model.json');
+        if(!asset.ok)throw new Error('Robot model unavailable');
+        const model=await asset.json() as Link | UR5eModel;
         if(disposed)return;
-        const r=new Robot(model);r.reset();
+        const r='link' in model ? new Robot(model.link,model) : new Robot(model);
+        r.reset();
         const s=station=new Station(viewport.current!,r);
         const w=new Weld(r),rec=new Recorder();
         await s.loaded;
@@ -93,6 +99,7 @@ function App({enhance}:{enhance?:ExtensionFactory}){
   },[mode,step]);
   const rt=runtime.current;
   const r=rt?.r,w=rt?.w;
+  const names=ur5e ? ur5eJoints : so101Joints;
   const tip=r?.tip();
   const coverage=Math.min(100,(w?.coverage.size??0)/seamBins*100);
   const changeView=(value:View)=>{setView(value);rt?.s.setView(value);};
@@ -100,13 +107,17 @@ function App({enhance}:{enhance?:ExtensionFactory}){
   const home=()=>{if(!rt)return;rt.w.stop();rt.r.stopped=false;setNotice(rt.r.commit(rt.r.home)?'':'Home path blocked. Reset the cell to restore the starting pose.');event('Home');};
   const reset=()=>{if(!rt)return;rt.r.reset();rt.w.reset();rt.s.shiftClamps(0);setClampOffset(0);setNotice('');event('Reset cell');};
   return <>
-    <header class="topbar">
-      <div class="brand"><Mark/><div><b>HOLOWELD</b><span>{enhance?'Stage 2 · Mixed reality':'Stage 1 · Robotic welding simulator'}</span></div></div>
-      <div class="topright"><span class="sim"><i/> Simulation only</span><button class="danger" onClick={stop} disabled={!rt}><span>■</span> E-stop</button></div>
-    </header>
     <main>
       <section class="workspace" aria-label="3D welding workstation">
-        <div class="workHeading"><div><h1>Welding cell</h1><p>SO-101 follower <span> / </span> SMAW butt joint</p></div><div class="viewbar" aria-label="Camera view">{(['Orbit','First person','Robot'] as const).map(v=><button class={v===view?'current':''} aria-pressed={v===view} onClick={()=>changeView(v)}>{v}</button>)}</div></div>
+        <div class="workHeading">
+          <div><h1>{ur5e ? 'Level 3 · UR5e welding cell' : 'Welding cell'}</h1>
+            <p>{!ur5e && <>{level} <span>/</span> SO-101 follower <span>/</span> </>}
+              SMAW butt joint <span>/</span> Simulation only</p></div>
+          <div class="workControls">
+            <div class="viewbar" aria-label="Camera view">{(['Orbit','First person','Robot'] as const).map(v=><button class={v===view?'current':''} aria-pressed={v===view} onClick={()=>changeView(v)}>{v}</button>)}</div>
+            <button class="danger" onClick={stop} disabled={!rt}><span>■</span> E-stop</button>
+          </div>
+        </div>
         <div class="viewport" ref={viewport} tabIndex={0} aria-label="Simulation viewport" onPointerDown={e=>e.currentTarget.focus()}>
           <div class="hud"><span class={r?.stopped?'red':w?.arc?'bright':''}><i/>{r?.stopped?'E-stop active':w?.arc?'Arc active':w?.enabled?'Arc armed':'Arc off'}</span><span>{view==='Orbit'?'Drag to orbit · Scroll to zoom':view==='First person'?'W A S D to walk':'Wrist-mounted camera'}</span></div>
           {loading&&<div class="loading" role="status">{loading}</div>}

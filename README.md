@@ -10,6 +10,7 @@ A staged robotics project for capturing and reproducing welding motions. Stage 1
 | --- | --- |
 | [Stage 1 · Welding simulation](stage-1-simulation/) | SO-101 robot controls, straight and circular weld passes, seam audit, and demonstration recording. |
 | [Stage 2 · Mixed reality](stage-2-mixed-reality/) | Native Unity workshop project for HoloLens 2 and a separate WebXR prototype. |
+| [Level 3 · UR5e welding cell](level-3-ur5e/) | UR5e straight and circular weld passes in the browser and native MuJoCo. |
 
 ## Start Stage 2 on HoloLens 2
 
